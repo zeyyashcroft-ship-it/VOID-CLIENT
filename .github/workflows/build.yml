@@ -2,7 +2,6 @@ name: Build VoidMiner
 
 on:
   push:
-  pull_request:
   workflow_dispatch:
 
 jobs:
@@ -10,6 +9,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Cari proyek
+        id: proj
+        run: |
+          find_dir() { find . -name settings.gradle -printf '%h\n' | head -n1; }
+          DIR=$(find_dir)
+          if [ -z "$DIR" ]; then
+            ZIP=$(find . -iname '*voidminer*.zip' | sort -V | tail -n1)
+            if [ -n "$ZIP" ]; then unzip -q "$ZIP" -d unzipped; DIR=$(find_dir); fi
+          fi
+          if [ -z "$DIR" ]; then
+            echo "settings.gradle tidak ditemukan. Isi repo:"; find . -not -path './.git*'
+            exit 1
+          fi
+          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-java@v4
         with:
@@ -20,10 +34,12 @@ jobs:
         with:
           gradle-version: current
 
-      - run: gradle build --stacktrace --no-daemon
+      - name: Build
+        working-directory: ${{ steps.proj.outputs.dir }}
+        run: gradle build --stacktrace --no-daemon
 
       - uses: actions/upload-artifact@v4
         with:
           name: voidminer-client
-          path: build/libs/*.jar
+          path: ${{ steps.proj.outputs.dir }}/build/libs/*.jar
           if-no-files-found: error
