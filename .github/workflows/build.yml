@@ -2,7 +2,6 @@ name: Build
 
 on:
   push:
-  pull_request:
   workflow_dispatch:
 
 jobs:
@@ -10,6 +9,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+
+      - name: Cari proyek
+        id: project
+        run: |
+          for z in *.zip; do [ -f "$z" ] && unzip -o "$z"; done
+          f=$(find . -name settings.gradle | head -n 1)
+          if [ -z "$f" ]; then
+            echo "settings.gradle tidak ada. Isi repo:"
+            ls -R
+            exit 1
+          fi
+          echo "dir=$(dirname "$f")" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-java@v6
         with:
@@ -21,11 +32,11 @@ jobs:
           gradle-version: current
           cache-provider: basic
 
-      # Uses the installed Gradle, so the gradlew wrapper is not needed.
       - run: gradle build --stacktrace
+        working-directory: ${{ steps.project.outputs.dir }}
 
       - uses: actions/upload-artifact@v7
         with:
           name: voidminer-client
-          path: build/libs/voidminer-client.jar
+          path: ${{ steps.project.outputs.dir }}/build/libs/voidminer-client.jar
           if-no-files-found: error
